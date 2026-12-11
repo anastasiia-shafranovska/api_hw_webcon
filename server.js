@@ -3,8 +3,7 @@ import fastify from 'fastify';
 import fastifystatic from '@fastify/static';
 import { createtoken } from './jwt/jwt.js';
 import { createauthhook } from './hook/authhook.js';
-
-
+import { fetchfromapi } from './gateway/gateway.js';
 
 const requiredvars = ['PORT', 'AUTH_LOGIN', 'AUTH_PASSWORD', 'JWT_SECRET', 'API_URL'];
 
@@ -15,12 +14,9 @@ for (const name of requiredvars) {
   }
 }
 
-
 const port = Number(process.env.PORT);
 
 const app = fastify({ logger: true });
-
-
 
 app.register(fastifystatic, {
   root: path.join(import.meta.dirname, 'public'),
@@ -47,8 +43,9 @@ app.post('/auth', async (request, reply) => {
 app.register(async function apiroutes(api) {
   api.addHook('onRequest', createauthhook(process.env.JWT_SECRET));
 
-  api.get('/products', async () => {
-    return { message: 'You have access to /api/products' };
+  api.get('/products', async (request, reply) => {
+    const result = await fetchfromapi(process.env.API_URL, '/api/products', request.query);
+    return reply.code(result.statuscode).send(result.body);
   });
 
   api.all('/*', async (request, reply) => {
