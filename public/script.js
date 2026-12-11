@@ -1,8 +1,3 @@
-// Base URL: https://http-api-1.zavhorodnii.org
-// Docs:     https://http-api-1.zavhorodnii.org/doc
-
-
-
 const pagesize = 10;
 
 const productlist = document.querySelector('#products');
