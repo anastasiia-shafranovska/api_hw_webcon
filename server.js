@@ -2,7 +2,16 @@ import path from 'node:path';
 import fastify from 'fastify';
 import fastifystatic from '@fastify/static';
 
-const port = 3000;
+const requiredvars = ['PORT', 'AUTH_LOGIN', 'AUTH_PASSWORD', 'JWT_SECRET', 'API_URL'];
+
+for (const name of requiredvars) {
+  if (!process.env[name]) {
+    console.error(`Missing ${name} in .env file`);
+    process.exit(1);
+  }
+}
+
+const port = Number(process.env.PORT);
 
 const app = fastify({ logger: true });
 
