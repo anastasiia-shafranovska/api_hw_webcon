@@ -248,6 +248,15 @@ main.container { flex: 1; padding: 32px 20px 48px; }
 }
 .btn-primary:hover:not(:disabled) { background: var(--primary-dark); }
 
+.btn-primary.in-wishlist {
+  color: var(--primary);
+  background: var(--surface);
+}
+.btn-primary.in-wishlist:hover:not(:disabled) { background: #f0fdfa; }
+
+
+
+
 /* States */
 .product.featured { border-left-color: var(--accent); }
 .product.low-stock { border-left-color: var(--warning); }

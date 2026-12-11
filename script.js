@@ -5,10 +5,19 @@
 
 
 const api = 'https://http-api-1.zavhorodnii.org';
+const pagesize = 10;
 
 const productlist = document.querySelector('#products');
 const statustext = document.querySelector('#status');
 const cardtemplate = document.querySelector('#product-template');
+const prevbutton = document.querySelector('#prev-btn');
+const nextbutton = document.querySelector('#next-btn');
+const pageinfo = document.querySelector('#page-info');
+const wishlistcount = document.querySelector('#wishlist-count');
+
+let currentpage = 1;
+let totalpages = 1;
+let wishlist = loadwishlist();
 
 
 function formatprice(value) {
@@ -21,6 +30,45 @@ function createspan(classname, text) {
   span.className = classname;
   span.textContent = text;
   return span;
+}
+
+
+
+function loadwishlist() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('wishlist'));
+    return Array.isArray(saved) ? saved : [];
+  } catch {
+    return [];
+  }
+}
+
+function savewishlist() {
+  localStorage.setItem('wishlist', JSON.stringify(wishlist));
+}
+
+function renderwishlistcount() {
+  wishlistcount.textContent = wishlist.length;
+}
+
+function renderwishlistbutton(button, productid) {
+  const inwishlist = wishlist.includes(productid);
+
+  button.textContent = inwishlist ? 'In wishlist' : 'Add to wishlist';
+  button.classList.toggle('in-wishlist', inwishlist);
+  button.setAttribute('aria-pressed', inwishlist);
+}
+
+function togglewishlist(productid, button) {
+  if (wishlist.includes(productid)) {
+    wishlist = wishlist.filter((id) => id !== productid);
+  } else {
+    wishlist.push(productid);
+  }
+
+  savewishlist();
+  renderwishlistbutton(button, productid);
+  renderwishlistcount();
 }
 
 
@@ -86,6 +134,12 @@ function createcard(product) {
   renderprice(card.querySelector('.price'), product, hassale);
   renderstock(card.querySelector('.stock'), cardelement, product);
 
+  const wishlistbutton = card.querySelector('.wishlist-toggle');
+  renderwishlistbutton(wishlistbutton, product.id);
+  wishlistbutton.addEventListener('click', () => {
+    togglewishlist(product.id, wishlistbutton);
+  });
+
   return card;
 }
 
@@ -100,12 +154,20 @@ function renderproducts(products) {
   }
 }
 
+function renderpagination() {
+  pageinfo.textContent = `${currentpage} / ${totalpages}`;
+  prevbutton.disabled = currentpage <= 1;
+  nextbutton.disabled = currentpage >= totalpages;
+}
+
 async function loadproducts(page) {
   statustext.textContent = 'Loading products…';
   statustext.classList.remove('error');
+  prevbutton.disabled = true;
+  nextbutton.disabled = true;
 
   try {
-    const response = await fetch(`${api}/api/products?page=${page}`);
+    const response = await fetch(`${api}/api/products?page=${page}&limit=${pagesize}`);
 
 
 
@@ -115,6 +177,9 @@ async function loadproducts(page) {
 
     const result = await response.json();
     const products = result.data;
+
+    currentpage = result.pagination.page;
+    totalpages = Math.max(result.pagination.totalPages, 1);
 
     renderproducts(products);
 
@@ -129,6 +194,23 @@ async function loadproducts(page) {
     statustext.textContent = 'Could not load products. Please try again later.';
     statustext.classList.add('error');
   }
+
+  renderpagination();
 }
 
+prevbutton.addEventListener('click', () => {
+  if (currentpage > 1) {
+    loadproducts(currentpage - 1);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+});
+
+nextbutton.addEventListener('click', () => {
+  if (currentpage < totalpages) {
+    loadproducts(currentpage + 1);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+});
+
+renderwishlistcount();
 loadproducts(1);
