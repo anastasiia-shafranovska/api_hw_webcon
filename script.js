@@ -2,85 +2,133 @@
 // Docs:     https://http-api-1.zavhorodnii.org/doc
 
 
-const api='https://http-api-1.zavhorodnii.org'
-const pr_list=document.querySelector('#products')
-const statusbox=document.querySelector('#status')
-const pag = document.querySelector('#pagination')
-let curpage = 1
-let pages = 1
-let totallist = 0
 
-async function loadpage (pagenum=1) {
+
+const api = 'https://http-api-1.zavhorodnii.org';
+
+const productlist = document.querySelector('#products');
+const statustext = document.querySelector('#status');
+const cardtemplate = document.querySelector('#product-template');
+
+
+function formatprice(value) {
+  return Number(value).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+}
+
+
+function createspan(classname, text) {
+  const span = document.createElement('span');
+  span.className = classname;
+  span.textContent = text;
+  return span;
+}
+
+
+
+function renderprice(priceelement, product, hassale) {
+  if (hassale) {
+    const saleprice = createspan('sale', formatprice(product.sale_price));
+    const oldprice = createspan('old-price', formatprice(product.price));
+    priceelement.append(saleprice, oldprice);
+  } else {
+    priceelement.textContent = formatprice(product.price);
+  }
+}
+
+function renderstock(stockelement, cardelement, product) {
+  const quantity = product.stock_quantity;
+
+  if (quantity === 0) {
+    stockelement.textContent = 'Out of stock';
+    stockelement.classList.add('out');
+    cardelement.classList.add('low-stock');
+  } else if (quantity <= product.min_stock_level) {
+    stockelement.textContent = `Low stock · ${quantity} pcs`;
+    stockelement.classList.add('low');
+    cardelement.classList.add('low-stock');
+  } else {
+    stockelement.textContent = `In stock · ${quantity} pcs`;
+    stockelement.classList.add('in-stock');
+  }
+}
+
+function createcard(product) {
+
+
+  const card = cardtemplate.content.cloneNode(true);
+  const cardelement = card.querySelector('.product');
+
+
+
+  card.querySelector('.product-title').textContent = product.name;
+  card.querySelector('.product-desc').textContent = product.description;
+  card.querySelector('.product-sku').textContent = product.sku;
+  card.querySelector('.product-rating').textContent =
+    `${product.rating_average} / 5 (${product.rating_count})`;
+  card.querySelector('.product-weight').textContent = `${product.weight} kg`;
+
+
+
+  const isfeatured = product.is_featured === 1;
+  const hassale = product.sale_price !== null && product.sale_price < product.price;
+  const titlerow = card.querySelector('.product-top');
+
+  if (isfeatured) {
+    cardelement.classList.add('featured');
+    titlerow.append(createspan('label label-featured', 'Featured'));
+  }
+
+  if (hassale) {
+    const discount = Math.round((1 - product.sale_price / product.price) * 100);
+    titlerow.append(createspan('label label-sale', `-${discount}%`));
+  }
+
+  renderprice(card.querySelector('.price'), product, hassale);
+  renderstock(card.querySelector('.stock'), cardelement, product);
+
+  return card;
+}
+
+
+
+
+function renderproducts(products) {
+  productlist.replaceChildren(); 
+
+  for (const product of products) {
+    productlist.append(createcard(product));
+  }
+}
+
+async function loadproducts(page) {
+  statustext.textContent = 'Loading products…';
+  statustext.classList.remove('error');
+
   try {
-    const res= await fetch(`${api}/api/products?page=${pagenum}`);
-    const data = await res.json();
-    const products = data.products || data.data || data;
-    pages = data.totalpages || Math.ceil(totallist/3) || 1;
-    curpage=pagenum;
+    const response = await fetch(`${api}/api/products?page=${page}`);
 
-    showcards(products);
-    showstatus(products.length, totallist);
-    showpagin(); 
-  }
-  catch (err) {
-    console.error('Eorr', err);
-    if (statusbox) {statusbox.textContent='Failed to load our products'}
+
+
+    if (!response.ok) {
+      throw new Error(`Server responded with status ${response.status}`);
+    }
+
+    const result = await response.json();
+    const products = result.data;
+
+    renderproducts(products);
+
+    if (products.length === 0) {
+      statustext.textContent = 'No products found';
+    } else {
+      statustext.textContent = `Showing ${products.length} of ${result.pagination.total} products`;
+    }
+  } catch (error) {
+    console.error('Failed to load products:', error);
+    productlist.replaceChildren();
+    statustext.textContent = 'Could not load products. Please try again later.';
+    statustext.classList.add('error');
   }
 }
 
-
-
-function showcards(products) {
-  if (!pr_list) return;
-  pr_list.innerHTML='';
-  products.forEach (p=> {
-    const li=document.createElement('li');
-    let classes = ['product']
-    if (p.featured) classes.push('featured');
-    const stock=p.stock ??0;
-    const islow = stock <= 5;
-    if (islow) classes.push ('low-stock');
-    li.className = classes.join(' ');
-
-    let badges ='';
-    if (p.featured) badges += `<span class="label label-featured">Featured</span>`;
-    if (p.discount) badges += `<span class="label label-sale">-${p.discount}%</span>`;
-
-    let price = '';
-    if (p.oldPrice && p.discount) {
-      price= `<span class="sale">$${Number(p.price).toFixed(2)}</span>
-      <span class"old-price">$${Number(p.oldPrice).toFixed(2)}</span>`}
-    else {price=`$${Number(p.price).toFixed(2)}`};
-
-    const stockclass = islow ? 'stock low' : 'stock in-stock';
-    const stocktext = islow ? `low stock | ${stock} pcs` : `in stock | ${stock} pcs`;
-
-    li.innerHTML =`
-      <div class ="product-thumb"><img src="${p.image || ''}" alt="${p.name || ''}"</div>
-      <div class="product-info">
-      <div class="product-top">
-        <h2 class="product-title">${p.name || p.title || ''}</h2> 
-        ${badges} 
-      </div>
-      <p class="product-desc">${p.description || ''}</p>
-      <dl class="product-specs">
-        <div><dt>SKU</dt><dd>${p.sku || 'N/A'}</dd></div>
-        <div><dt>Rating</dt><dd>${p.rating || 0} / 5 (${p.reviewsCount || 0})</dd></div>
-        <div><dt>Weight</dt><dd>${p.weight ? p.weight + 'kg' : 'N/A'}</dd></div>
-      </dl>
-      <div class="product-side">
-        <p class="price">${price}</p>
-        <p class="${stockclass}">${stocktext}</p>
-        <button type="button" class="btn btn-primary"> Add to wishlist</button>
-      </div>
-    `;
-    pr_list.appendChild(li);
-
-  });
-}
-
-
-document.addEventListener('DOMContentLoaded', () => {loadpage(1);});
-
-
-
+loadproducts(1);

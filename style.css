@@ -99,7 +99,7 @@ a:hover { text-decoration: underline; }
 }
 
 /* Main */
-main { flex: 1; padding: 32px 20px 48px; }
+main.container { flex: 1; padding: 32px 20px 48px; }
 
 .catalog-header {
   display: flex;
@@ -224,6 +224,7 @@ main { flex: 1; padding: 32px 20px 48px; }
 }
 .stock.in-stock { color: var(--primary); }
 .stock.low { color: var(--warning); }
+.stock.out { color: var(--danger); }
 
 .btn {
   padding: 8px 14px;
@@ -279,9 +280,10 @@ main { flex: 1; padding: 32px 20px 48px; }
   .product-side {
     grid-column: 1 / -1;
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
+    gap: 8px 16px;
     text-align: left;
   }
   .price { align-items: flex-start; }
-  .stock { margin: 0; }
-}
+  .stock { margin: 0; white-space: nowrap; } }
